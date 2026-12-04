@@ -13,6 +13,7 @@ from conftest import canonical, cluster_dir
 from polybench import runner
 from polybench.layout import Dataset
 from polybench.runner import load_method, run_one
+from polybench.validate import validate_or_raise
 
 FIX = Path(__file__).parent / "fixtures"
 GOOD = FIX / "bad_datasets" / "good"
@@ -55,6 +56,18 @@ def test_prepare_writes_every_run_input(name, tmp_path):
     run_sh = (runner.METHODS_DIR / name / "run.sh").read_text()
     for f in RUN_INPUTS[name]:
         assert f in run_sh
+        assert (inputs / f).stat().st_size > 0, f
+
+
+@pytest.mark.parametrize("name", RUN_INPUTS)
+def test_prepare_passes_single_leaf_trees(name, tmp_path):
+    # as fractionation leaves them, the methods received them in the paper
+    dataset = make_dataset(tmp_path)
+    with open(dataset.path / "gene_trees.nwk", "a") as f:
+        f.write("(a:0.1);\nc;\n")
+    validate_or_raise([dataset])
+    inputs = prepared(name, dataset, tmp_path)
+    for f in RUN_INPUTS[name]:
         assert (inputs / f).stat().st_size > 0, f
 
 

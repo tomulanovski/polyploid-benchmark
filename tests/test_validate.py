@@ -51,8 +51,8 @@ def test_unrooted_tree():
     has("unrooted", "line 4: tree is not rooted")
 
 
-def test_single_leaf_tree():
-    has("one_leaf", "line 3: fewer than 2 leaves")
+def test_single_leaf_tree_is_valid():
+    assert problems("one_leaf") == []
 
 
 def test_bad_label():

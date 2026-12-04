@@ -40,10 +40,9 @@ def _read_gene_trees(path: Path, problems: list[str]) -> tuple[list[str], set[st
             problems.append(f"gene_trees.nwk line {n}: not valid Newick ({err})")
             continue
         leaves = [l.name for l in tree.iter_leaves()]
-        if len(tree.children) != 2:
+        # a single leaf is allowed: gene loss (fractionation) can leave one copy of a gene, methods ignore it
+        if len(leaves) > 1 and len(tree.children) != 2:
             problems.append(f"gene_trees.nwk line {n}: tree is not rooted (root has {len(tree.children)} children), root the gene trees first")
-        if len(leaves) < 2:
-            problems.append(f"gene_trees.nwk line {n}: fewer than 2 leaves")
         bad = sorted({l for l in leaves if not l or BAD_LABEL.search(l)})
         if bad:
             problems.append(f"gene_trees.nwk line {n}: invalid taxon label {bad} (no whitespace or : , ( ) ; [ ], leaf label = taxon name)")

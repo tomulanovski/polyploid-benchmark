@@ -93,7 +93,7 @@ polybench paper --summary examples/toy/results/summary --networks examples/toy/d
 
 ## 6. Compare with the published methods
 
-Download the Dryad package (doi:10.5061/dryad.XXXXXXX) and point a config at it, with `data_root` set to its
+Download the Dryad package (published with the paper) and point a config at it, with `data_root` set to its
 `data/` folder and `results_root` to its `results/` folder, which holds one folder per published method
 label and their summary. Run the new method (on a cluster: add `--executor slurm`), add its scores to the
 published summary and make the figures and tables:
