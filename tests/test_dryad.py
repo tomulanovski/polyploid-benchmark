@@ -21,7 +21,7 @@ from polybench.validate import validate_or_raise
 ROOT = Path(__file__).resolve().parents[1]
 LEGACY = ROOT / "tests" / "fixtures" / "legacy"
 CONFIG = "conf_ils_low_10M"
-LABELS = ["alloppnet", "grampa", "grampa_iter", "mpsugar", "padre", "polyphest_p50", "polyphest_p70"]
+LABELS = ["alloppnet", "grampa", "grampa_iter", "mpsugar", "padre", "polyphest", "polyphest_p50", "polyphest_p70"]
 
 
 def load(name):
@@ -98,7 +98,7 @@ def test_inventory_statuses(packed):
     assert not (out / "results" / "grampa_iter" / "simulated" / CONFIG / "NetB_2002" / "rep1" / "network.nwk").exists()
     assert st[("NetA_2001", "mpsugar")] == "failed" and st[("NetB_2002", "mpsugar")] == "missing"
     assert st[("NetB_2002", "padre")] == "failed" and st[("NetB_2002", "polyphest_p50")] == "failed"
-    assert st[("Emp_2020", "polyphest_p50")] == "completed" and st[("Emp_2020", "padre")] == "failed"
+    assert st[("Emp_2020", "polyphest")] == "completed" and st[("Emp_2020", "padre")] == "failed"
     assert st[("NetB_2002", "alloppnet")] == "missing"
     status = json.loads((out / "results" / "polyphest_p70" / "simulated" / CONFIG / "NetA_2001" / "rep1"
                          / "status.json").read_text())
@@ -115,7 +115,7 @@ def test_evaluate_consumes_package(packed, tmp_path):
     assert (cmp["status"] == "SUCCESS").all()
     assert set(cmp["label"]) == {"alloppnet", "grampa", "grampa_iter", "padre", "polyphest_p50", "polyphest_p70"}
     pw = pd.read_csv(summary / "empirical_pairwise.csv")
-    assert {"published", "grampa_iter", "polyphest_p50"} <= set(pw["label_a"]) | set(pw["label_b"])
+    assert {"grampa_iter", "polyphest"} <= set(pw["label_a"]) | set(pw["label_b"])
 
 
 def test_homeolog_column_reproduces_legacy_pairing(tmp_path):
@@ -141,9 +141,29 @@ def test_homeolog_column_reproduces_legacy_pairing(tmp_path):
         pack.write_alignments(rep, {"Ana_1": "Ana", "Ana_2": "Ana", "Bel": "Bel"}, tmp_path / "packed2")
 
 
-def test_fill_placeholders_raise(tmp_path):
-    with pytest.raises(ValueError, match="FILL"):
-        pack.plan_empirical(LEGACY, ROOT / "dryad" / "empirical_sources.yaml", pack.Plan())
+def test_empirical_labels_restored(packed, tmp_path):
+    # GRAMPA inputs: <copy>_<taxon> leaves, internal labels, an X from the substring fix; GRANDMA output tags
+    out, _ = packed
+    emp = out / "data" / "empirical" / "Emp_2020"
+    assert emp.joinpath("gene_trees.nwk").read_text().splitlines()[0] == "(((Pa:1,Qu:1):1,(Pa:1,Re:1):1):1,So:3);"
+    assert emp.joinpath("ploidy.tsv").read_text() == "Pa\t2\nQu\t1\nRe\t1\nSo\t1\n"
+    net = out / "results" / "grampa_iter" / "empirical" / "Emp_2020" / "network.nwk"
+    assert net.read_text() == "((Pa,(Qu,Pa)),(Re,So));\n"
+    with pytest.raises(ValueError, match=r"not in the ploidy file: \['Zz'\]"):
+        pack.relabel("((1_Pa,1_Zz),2_Pa);", {"Pa", "Qu"}, "x")
+
+
+def test_empirical_only_adds_to_a_finished_pack(tmp_path):
+    out = tmp_path / "pkg"
+    args = ["--gene2net-root", str(LEGACY), "--out", str(out), "--configs", CONFIG, "--n-trees", "10",
+            "--empirical-sources", str(LEGACY / "empirical_sources.yaml"), "--no-archives"]
+    with pytest.raises(FileNotFoundError, match="finished pack"):
+        pack.main(args + ["--empirical-only"])
+    pack.main(args + ["--no-empirical"])
+    assert not (out / "data" / "empirical").exists()
+    pack.main(args + ["--empirical-only"])
+    assert (out / "data" / "empirical" / "Emp_2020" / "gene_trees.nwk").is_file()
+    assert (out / "results" / "polyphest" / "empirical" / "Emp_2020" / "network.nwk").is_file()
 
 
 K3 = "((a:1,a:1):5,(a:1,(a:1,a:1):1):5);"

@@ -41,7 +41,9 @@ SIM_RESULTS = {
 }
 POLYPHEST_LABEL = re.compile(r"polyphest_p(\d+)$")
 LABEL_METHOD = {"padre": "padre", "grampa": "grampa", "grampa_iter": "grampa_iter", "mpsugar": "mpsugar",
-                "alloppnet": "alloppnet", "mpallopp_phylonet": "mpallopp_phylonet"}
+                "alloppnet": "alloppnet", "mpallopp_phylonet": "mpallopp_phylonet",
+                "polyphest": "polyphest"}  # empirical Polyphest, percentile not recorded
+LEAF = re.compile(r"(?<=[(,])([^(),:;\[\]#\s]+)")  # leaf labels follow '(' or ','; hybrid leaves (#H1) are kept
 PICKLES = ["substitution_rates.pkl", "gtr_parameters_all.pkl"]
 
 
@@ -229,14 +231,46 @@ def plan_simulated(root: Path, configs, n_trees: int, plan: Plan, legacy_names: 
                                     + ("" if legacy != config else ", map a differently named folder with --config-map"))
 
 
+def taxon_label(name: str, taxa: set) -> str:
+    # GRAMPA inputs label a leaf <copy or gene>_<taxon>; the substring fix appended X to some taxa
+    if name not in taxa:
+        name = name.rsplit("_", 1)[-1]
+    if name not in taxa and name.endswith("X") and name[:-1] in taxa:
+        name = name[:-1]
+    return name
+
+
+def relabel(newick: str, taxa: set, source) -> str:
+    # leaves to taxon names; internal labels are kept (network hybrid nodes), plain trees go through plain_tree
+    newick = LEAF.sub(lambda m: taxon_label(m[1], taxa), newick.strip())
+    unknown = sorted(set(LEAF.findall(newick)) - taxa)
+    if unknown:
+        raise ValueError(f"{source}: leaves not in the ploidy file: {unknown}")
+    return newick
+
+
+def plain_tree(newick: str, taxa: set, source) -> str:
+    # gene and species trees: internal labels (n96, supports) dropped
+    return re.sub(r"\)[^(),:;\[\]]+", ")", relabel(newick, taxa, source))
+
+
+def empirical_texts(files: dict) -> dict[str, str]:
+    # file name -> content of data/empirical/<dataset>/
+    ploidy = read_ploidy_source(files["ploidy"])
+    taxa = set(ploidy)
+    texts = {"gene_trees.nwk": "".join(plain_tree(t, taxa, files["gene_trees"]) + "\n"
+                                       for t in split_trees(files["gene_trees"])),
+             "ploidy.tsv": "".join(f"{t}\t{k}\n" for t, k in sorted(ploidy.items()))}
+    if "species_tree" in files:
+        trees = split_trees(files["species_tree"])
+        if len(trees) != 1:
+            raise ValueError(f"{files['species_tree']}: expected one tree, found {len(trees)}")
+        texts["species_tree.nwk"] = plain_tree(trees[0], taxa, files["species_tree"]) + "\n"
+    return texts
+
+
 def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
     src = yaml.safe_load(sources_file.read_text())
-    fill = [f"{k}" for k in src["results"] if "FILL" in k] + [f"results.{k}" for k, v in src["results"].items()
-                                                              if "FILL" in str(v)]
-    for ds, entry in src["datasets"].items():
-        fill += [f"datasets.{ds}.{k}" for k, v in (entry or {}).items() if "FILL" in str(v)]
-    if fill:
-        raise ValueError(f"{sources_file}: fill in the FILL entries first: {fill}")
     for label in src["results"]:
         if label not in LABEL_METHOD and not POLYPHEST_LABEL.match(label):
             raise ValueError(f"{sources_file}: unknown results label {label}")
@@ -245,26 +279,29 @@ def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
         d = papers / ds
         if not d.is_dir():
             raise FileNotFoundError(f"{d} not found (dataset {ds} in {sources_file})")
-        if "gene_trees" not in (entry or {}):
-            raise ValueError(f"{sources_file}: dataset {ds} has no gene_trees entry")
         files = {}
-        for kind, rel in entry.items():
-            if kind not in ("gene_trees", "ploidy", "species_tree", "published_network", "alignments"):
+        for kind, rel in (entry or {}).items():
+            if kind not in ("gene_trees", "ploidy", "species_tree"):
                 raise ValueError(f"{sources_file}: dataset {ds}: unknown key {kind}")
-            if rel is None:
-                continue
-            p = d / rel
-            if not (p.is_dir() if kind == "alignments" else p.is_file()):
-                raise FileNotFoundError(f"{p} not found ({ds}.{kind} in {sources_file})")
-            files[kind] = p
-        plan.emp[ds] = files
+            if not (d / rel).is_file():
+                raise FileNotFoundError(f"{d / rel} not found ({ds}.{kind} in {sources_file})")
+            files[kind] = d / rel
+        for kind in ("gene_trees", "ploidy"):
+            if kind not in files:
+                raise ValueError(f"{sources_file}: dataset {ds} has no {kind} entry")
+        plan.emp[ds] = empirical_texts(files)
+        taxa = set(read_ploidy_source(files["ploidy"]))
         for label, rel in src["results"].items():
             result = d / "networks" / rel
             if not result.parent.is_dir():
                 continue  # method never run on this dataset
-            ok = nonempty(result)
-            plan.results.append(Result(label, f"empirical/{ds}", "completed" if ok else "failed",
-                                       result if ok else None))
+            if not nonempty(result):
+                plan.results.append(Result(label, f"empirical/{ds}", "failed", None))
+                continue
+            text = result.read_text(encoding="utf-8")
+            if label in ("grampa", "grampa_iter"):
+                text = clean_grampa_tree(text)
+            plan.results.append(Result(label, f"empirical/{ds}", "completed", result, relabel(text, taxa, result)))
 
 
 def method_info(label: str) -> dict:
@@ -429,26 +466,11 @@ def read_ploidy_source(path: Path) -> dict[str, int]:
     return dict(Counter(line.strip() for line in path.read_text().splitlines() if line.strip()))
 
 
-def write_empirical(ds: str, files: dict, out_data: Path) -> None:
+def write_empirical(ds: str, texts: dict, out_data: Path) -> None:
     out = out_data / "empirical" / ds
     out.mkdir(parents=True, exist_ok=True)
-    (out / "gene_trees.nwk").write_text("".join(t + "\n" for t in split_trees(files["gene_trees"])), encoding="utf-8")
-    if "ploidy" in files:
-        ploidy = read_ploidy_source(files["ploidy"])
-        (out / "ploidy.tsv").write_text("".join(f"{t}\t{k}\n" for t, k in sorted(ploidy.items())), encoding="utf-8")
-    for kind, name in (("species_tree", "species_tree.nwk"), ("published_network", "published_network.nwk")):
-        if kind in files:
-            trees = split_trees(files[kind])
-            if len(trees) != 1:
-                raise ValueError(f"{files[kind]}: expected one tree, found {len(trees)}")
-            (out / name).write_text(trees[0] + "\n", encoding="utf-8")
-    if "alignments" in files:
-        fastas = sorted(files["alignments"].glob("*.fasta"))
-        if not fastas:
-            raise FileNotFoundError(f"{files['alignments']}: no .fasta files")
-        (out / "alignments").mkdir(exist_ok=True)
-        for f in fastas + [p for p in [files["alignments"] / "taxon_map.tsv"] if p.is_file()]:
-            shutil.copyfile(f, out / "alignments" / f.name)
+    for name, text in texts.items():
+        (out / name).write_text(text, encoding="utf-8")
 
 
 def write_result(res: Result, out: Path, root: Path, infos: dict) -> None:
@@ -514,6 +536,8 @@ def main(argv=None) -> None:
     ap.add_argument("--no-archives", action="store_true", help="do not write the per-config .tar.gz files")
     ap.add_argument("--resume", action="store_true",
                     help="continue an interrupted pack in --out, skipping the simulated replicates already written")
+    ap.add_argument("--empirical-only", action="store_true",
+                    help="add the empirical datasets and results to the pack in --out, leaving the simulations as they are")
     a = ap.parse_args(argv)
     root, out = a.gene2net_root.resolve(), a.out.resolve()
 
@@ -524,17 +548,18 @@ def main(argv=None) -> None:
             raise ValueError(f"--config-map {item}: expected LEGACY=NEW with NEW one of {list(CONFIGS)}")
         legacy_names[new] = old
     plan = Plan()
-    plan_simulated(root, a.configs, a.n_trees, plan, legacy_names)
-    print(f"model networks: {len(plan.networks)}")
-    by_config = Counter(r.config for r in plan.sim)
-    for config in a.configs:
-        reps = [r for r in plan.sim if r.config == config]
-        print(f"simulated {config}: {by_config[config]} replicates, "
-              f"{dir_size(f for r in reps for f in r.gene_files) / 1e6:.1f} MB gene trees, "
-              f"{sum(r.alloppnet_input is not None for r in reps)} with AlloppNET alignments")
+    if not a.empirical_only:
+        plan_simulated(root, a.configs, a.n_trees, plan, legacy_names)
+        print(f"model networks: {len(plan.networks)}")
+        by_config = Counter(r.config for r in plan.sim)
+        for config in a.configs:
+            reps = [r for r in plan.sim if r.config == config]
+            print(f"simulated {config}: {by_config[config]} replicates, "
+                  f"{dir_size(f for r in reps for f in r.gene_files) / 1e6:.1f} MB gene trees, "
+                  f"{sum(r.alloppnet_input is not None for r in reps)} with AlloppNET alignments")
     if not a.no_empirical:
         plan_empirical(root, a.empirical_sources, plan)
-    dists = [root / "simulations" / "distributions" / p for p in PICKLES]
+    dists = [] if a.empirical_only else [root / "simulations" / "distributions" / p for p in PICKLES]
     for p in dists:
         if not p.is_file():
             raise FileNotFoundError(f"{p} not found")
@@ -546,10 +571,12 @@ def main(argv=None) -> None:
         print("dry run, nothing written")
         return
 
-    if not a.resume and out.exists() and any(out.iterdir()):
-        raise FileExistsError(f"{out} is not empty (--resume continues an interrupted pack)")
     data = out / "data"
-    (data / "model_networks").mkdir(parents=True, exist_ok=a.resume)
+    if a.empirical_only and not (data / "simulated").is_dir():
+        raise FileNotFoundError(f"{data / 'simulated'} not found, --empirical-only adds to a finished pack")
+    if not (a.resume or a.empirical_only) and out.exists() and any(out.iterdir()):
+        raise FileExistsError(f"{out} is not empty (--resume continues an interrupted pack)")
+    (data / "model_networks").mkdir(parents=True, exist_ok=a.resume or a.empirical_only)
     for net in plan.networks:
         shutil.copyfile(net, data / "model_networks" / net.name)
     for r in plan.sim:
@@ -559,17 +586,18 @@ def main(argv=None) -> None:
     infos = {label: method_info(label) for label in {r.label for r in plan.results}}
     for res in plan.results:
         write_result(res, out, root, infos)
-    (out / "distributions").mkdir(exist_ok=a.resume)
+    if dists:
+        (out / "distributions").mkdir(exist_ok=a.resume)
     for p in dists:
         shutil.copyfile(p, out / "distributions" / p.name)
 
-    datasets = [d for kind in ("simulated/*/*/rep*", "empirical/*") if any(data.glob(kind))
-                for d in find_datasets(data, kind)]
+    kinds = ("empirical/*",) if a.empirical_only else ("simulated/*/*/rep*", "empirical/*")
+    datasets = [d for kind in kinds if any(data.glob(kind)) for d in find_datasets(data, kind)]
     validate_or_raise(datasets)
     inv = build_inventory(out / "results", data, sorted(infos))
     print(f"validated {len(datasets)} datasets; inventory status counts:")
     print(inv.groupby(["label", "status"]).size().to_string())
-    if not a.no_archives:
+    if not (a.no_archives or a.empirical_only):
         make_archives(out, a.configs)
 
     print(f"""
