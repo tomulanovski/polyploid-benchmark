@@ -151,6 +151,12 @@ def test_empirical_labels_restored(packed, tmp_path):
     assert net.read_text() == "((Pa,(Qu,Pa)),(Re,So));\n"
     with pytest.raises(ValueError, match=r"not in the ploidy file: \['Zz'\]"):
         pack.relabel("((1_Pa,1_Zz),2_Pa);", {"Pa", "Qu"}, "x")
+    multiset = tmp_path / "multiset.txt"
+    multiset.write_text("prz_WB\nprz_WB\nfoe1887\n")
+    assert pack.empirical_ploidy(multiset) == {"przWB": 2, "foe1887": 1}
+    multiset.write_text("prz_WB\nprzWB\n")
+    with pytest.raises(ValueError, match="two taxa become przWB"):
+        pack.empirical_ploidy(multiset)
 
 
 def test_empirical_only_adds_to_a_finished_pack(tmp_path):

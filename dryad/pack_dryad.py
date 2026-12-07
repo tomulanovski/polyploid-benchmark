@@ -254,9 +254,20 @@ def plain_tree(newick: str, taxa: set, source) -> str:
     return re.sub(r"\)[^(),:;\[\]]+", ")", relabel(newick, taxa, source))
 
 
+def empirical_ploidy(path: Path) -> dict[str, int]:
+    # the GRAMPA labels separate copy and taxon with '_', so the taxa were written without underscores
+    ploidy = {}
+    for t, k in read_ploidy_source(path).items():
+        name = t.replace("_", "")
+        if name in ploidy:
+            raise ValueError(f"{path}: two taxa become {name} without underscores")
+        ploidy[name] = k
+    return ploidy
+
+
 def empirical_texts(files: dict) -> dict[str, str]:
     # file name -> content of data/empirical/<dataset>/
-    ploidy = read_ploidy_source(files["ploidy"])
+    ploidy = empirical_ploidy(files["ploidy"])
     taxa = set(ploidy)
     texts = {"gene_trees.nwk": "".join(plain_tree(t, taxa, files["gene_trees"]) + "\n"
                                        for t in split_trees(files["gene_trees"])),
@@ -275,6 +286,7 @@ def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
         if label not in LABEL_METHOD and not POLYPHEST_LABEL.match(label):
             raise ValueError(f"{sources_file}: unknown results label {label}")
     papers = root / "papers"
+    problems = []
     for ds, entry in src["datasets"].items():
         d = papers / ds
         if not d.is_dir():
@@ -289,8 +301,12 @@ def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
         for kind in ("gene_trees", "ploidy"):
             if kind not in files:
                 raise ValueError(f"{sources_file}: dataset {ds} has no {kind} entry")
-        plan.emp[ds] = empirical_texts(files)
-        taxa = set(read_ploidy_source(files["ploidy"]))
+        try:  # naming problems of every dataset are reported together
+            plan.emp[ds] = empirical_texts(files)
+        except ValueError as err:
+            problems.append(str(err))
+            continue
+        taxa = set(empirical_ploidy(files["ploidy"]))
         for label, rel in src["results"].items():
             result = d / "networks" / rel
             if not result.parent.is_dir():
@@ -301,7 +317,12 @@ def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
             text = result.read_text(encoding="utf-8")
             if label in ("grampa", "grampa_iter"):
                 text = clean_grampa_tree(text)
-            plan.results.append(Result(label, f"empirical/{ds}", "completed", result, relabel(text, taxa, result)))
+            try:
+                plan.results.append(Result(label, f"empirical/{ds}", "completed", result, relabel(text, taxa, result)))
+            except ValueError as err:
+                problems.append(str(err))
+    if problems:
+        raise ValueError("empirical datasets:\n" + "\n".join(problems))
 
 
 def method_info(label: str) -> dict:
