@@ -232,9 +232,10 @@ def plan_simulated(root: Path, configs, n_trees: int, plan: Plan, legacy_names: 
 
 
 def taxon_label(name: str, taxa: set) -> str:
-    # GRAMPA inputs label a leaf <copy or gene>_<taxon>; the substring fix appended X to some taxa
+    # GRAMPA inputs label a leaf <copy or gene>_<taxon>, some networks write Genus_species for Genusspecies;
+    # the substring fix appended X to some taxa
     if name not in taxa:
-        name = name.rsplit("_", 1)[-1]
+        name = name.replace("_", "") if name.replace("_", "") in taxa else name.rsplit("_", 1)[-1]
     if name not in taxa and name.endswith("X") and name[:-1] in taxa:
         name = name[:-1]
     return name
