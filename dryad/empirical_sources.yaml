@@ -16,6 +16,7 @@ results:
 #   gene_trees:   the Notung-rooted GRAMPA input; leaves <copy or gene>_<taxon> are packed as <taxon>
 #   ploidy:       the multiset of the paper's copy numbers (one taxon per line, repeated per copy)
 #   species_tree: the species tree GRAMPA and GRAMPAIter used
+#   network_prefix: a genus the method networks leave out of every taxon name
 datasets:
   Ren_2024: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multi_set_paper.txt,
              species_tree: gene_trees/grampa_species_tree.tre}
@@ -34,10 +35,10 @@ datasets:
   Popp_2005: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multi_set_paper.txt,
               species_tree: gene_trees/grampa_species_tree.tre}
   Diaz-Perez_2018: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multiset_paper.txt,
-                    species_tree: gene_trees/grampa_species_tree.tre}
+                    species_tree: gene_trees/grampa_species_tree.tre, network_prefix: Brachypodium}
   Marcussen_2015: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multi_set.txt,
                    species_tree: gene_trees/grampa_species_tree.tre}
-  Morales-Briones_2021: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multiset_paper.txt,
+  Morales-Briones_2021: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multiset_copies.txt,  # paper file empty
                          species_tree: gene_trees/grampa_species_tree.tre}
   Wisecaver_2023: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multi_set.txt,
                    species_tree: gene_trees/grampa_species_tree.tre}

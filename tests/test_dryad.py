@@ -150,6 +150,7 @@ def test_empirical_labels_restored(packed, tmp_path):
     net = out / "results" / "grampa_iter" / "empirical" / "Emp_2020" / "network.nwk"
     assert net.read_text() == "((Pa,(Qu,Pa)),(Re,So));\n"
     assert pack.relabel("((Bra_pin,1_BrapinX),Qu);", {"Brapin", "Qu"}, "x") == "((Brapin,Brapin),Qu);"
+    assert pack.relabel("(pin,Brapinna);", {"Brapin", "Brapinna"}, "x", "Bra") == "(Brapin,Brapinna);"
     with pytest.raises(ValueError, match=r"not in the ploidy file: \['Zz'\]"):
         pack.relabel("((1_Pa,1_Zz),2_Pa);", {"Pa", "Qu"}, "x")
     multiset = tmp_path / "multiset.txt"

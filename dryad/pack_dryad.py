@@ -231,19 +231,21 @@ def plan_simulated(root: Path, configs, n_trees: int, plan: Plan, legacy_names: 
                                     + ("" if legacy != config else ", map a differently named folder with --config-map"))
 
 
-def taxon_label(name: str, taxa: set) -> str:
-    # GRAMPA inputs label a leaf <copy or gene>_<taxon>, some networks write Genus_species for Genusspecies;
-    # the substring fix appended X to some taxa
+def taxon_label(name: str, taxa: set, prefix: str = "") -> str:
+    # GRAMPA inputs label a leaf <copy or gene>_<taxon>, some networks write Genus_species for Genusspecies
+    # or leave out a genus shared by all taxa (prefix); the substring fix appended X to some taxa
     if name not in taxa:
         name = name.replace("_", "") if name.replace("_", "") in taxa else name.rsplit("_", 1)[-1]
+    if name not in taxa and prefix + name in taxa:
+        name = prefix + name
     if name not in taxa and name.endswith("X") and name[:-1] in taxa:
         name = name[:-1]
     return name
 
 
-def relabel(newick: str, taxa: set, source) -> str:
+def relabel(newick: str, taxa: set, source, prefix: str = "") -> str:
     # leaves to taxon names; internal labels are kept (network hybrid nodes), plain trees go through plain_tree
-    newick = LEAF.sub(lambda m: taxon_label(m[1], taxa), newick.strip())
+    newick = LEAF.sub(lambda m: taxon_label(m[1], taxa, prefix), newick.strip())
     unknown = sorted(set(LEAF.findall(newick)) - taxa)
     if unknown:
         raise ValueError(f"{source}: leaves not in the ploidy file: {unknown}")
@@ -293,7 +295,10 @@ def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
         if not d.is_dir():
             raise FileNotFoundError(f"{d} not found (dataset {ds} in {sources_file})")
         files = {}
+        prefix = (entry or {}).get("network_prefix", "")
         for kind, rel in (entry or {}).items():
+            if kind == "network_prefix":
+                continue
             if kind not in ("gene_trees", "ploidy", "species_tree"):
                 raise ValueError(f"{sources_file}: dataset {ds}: unknown key {kind}")
             if not (d / rel).is_file():
@@ -319,7 +324,7 @@ def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
             if label in ("grampa", "grampa_iter"):
                 text = clean_grampa_tree(text)
             try:
-                plan.results.append(Result(label, f"empirical/{ds}", "completed", result, relabel(text, taxa, result)))
+                plan.results.append(Result(label, f"empirical/{ds}", "completed", result, relabel(text, taxa, result, prefix)))
             except ValueError as err:
                 problems.append(str(err))
     if problems:
