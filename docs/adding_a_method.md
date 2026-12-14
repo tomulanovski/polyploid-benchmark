@@ -93,17 +93,18 @@ polybench paper --summary examples/toy/results/summary --networks examples/toy/d
 
 ## 6. Compare with the published methods
 
-Download the Dryad package (published with the paper) and point a config at it, with `data_root` set to its
-`data/` folder and `results_root` to its `results/` folder, which holds one folder per published method
-label and their summary. Run the new method (on a cluster: add `--executor slurm`), add its scores to the
-published summary and make the figures and tables:
+Download the Dryad package (published with the paper), extract its archives (see the README) and point a config
+at it, with `data_root` set to its `data/` folder and `results_root` to its `results/` folder, which holds one
+folder per published method label. Score the published methods once, run the new method (on a cluster: add
+`--executor slurm`), add its scores to the summary and make the figures and tables:
 
 ```bash
+polybench evaluate --config config.yaml --workers 16
 polybench run --config config.yaml --method my_method --datasets 'simulated/*/*/rep*' 'empirical/*'
 polybench evaluate --config config.yaml --labels my_method --workers 16
 polybench paper --summary <results_root>/summary --networks <data_root>/model_networks --out paper
 ```
 
-The published methods keep their scores from the package, and the empirical pairwise comparisons of the new
-method against them are added. The new method appears in Fig. 5 and Table 4 after the published methods. Run
+The published methods keep their scores, and the empirical pairwise comparisons of the new method against them
+are added. The new method appears in Fig. 5 and Table 4 after the published methods. Run
 only some outputs with `--only`, e.g. `--only table4 fig5`.

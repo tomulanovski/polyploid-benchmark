@@ -60,32 +60,24 @@ config, the method and the summary are adjusted.
 
 ## Reproduce the paper
 
-The Dryad package (to be published with the paper) holds the input data (`data/`, in the layout below), the result
-of every method on every dataset (`results/<label>/`) and the summary (`results/summary/`). The simulated data
-(`data/simulated/`) and the results on it (`results/<label>/simulated/`) are packed per configuration in
-`archives/*.tar.gz`; extract them in the package folder before evaluating:
+The Dryad package (to be published with the paper) holds the input data (`data/`, in the layout below) and the
+result of every method on every dataset (`results/<label>/`). The simulated data (`data/simulated/`) and the
+results on it (`results/<label>/simulated/`) are packed per configuration in `archives/*.tar.gz`. Extract them in
+the package folder, write a config with `data_root: dryad/data` and `results_root: dryad/results`, score the
+results and make the figures and tables:
 
 ```bash
 (cd dryad && for f in archives/*.tar.gz; do tar -xzf "$f"; done)
-```
-
-The figures, tables and statistics of the paper are made from the summary alone, which needs no extraction:
-
-```bash
-polybench paper --summary dryad/results/summary --networks dryad/data/model_networks --out paper
+polybench evaluate --config config.yaml --workers 16
+polybench paper --summary dryad/results/summary --networks dryad/data/model_networks --out paper \
+    --only fig3_table3 fig5 fig6_fig7 table4 stats section33 table_s2
 ```
 
 As in the paper, a GRAMPAIter run that failed or timed out is scored with the GRAMPA result of the same
 dataset. `evaluate` scores these GRAMPA networks with GRAMPAIter's settings and writes them to
-`summary/fallback.csv`. `--no-grampa-iter-fallback` leaves those runs unscored instead. `--only` makes a subset
-of the outputs (`fig3_table3 table2 fig5 fig6_fig7 table4 stats section33 table_s2`).
-
-To score the results again, extract the archives, write a config with `data_root: dryad/data` and
-`results_root: dryad/results` and run
-
-```bash
-polybench evaluate --config config.yaml --workers 16 --nrf conf_ils_low_10M conf_ils_medium_10M conf_ils_high_10M
-```
+`summary/fallback.csv`. `--no-grampa-iter-fallback` leaves those runs unscored instead. Table 2 also needs the
+gene tree vs species tree nRF of the ILS configurations (`evaluate --nrf <configs>`), which is not defined for
+Morales-Briones_2021, whose species tree repeats taxon names.
 
 A full rerun simulates the data with `polybench simulate` (SimPhy 1.0.2, `--alignments` adds AliSim
 alignments with IQ-TREE 3.0.1; the substitution rate and GTR parameter files are in the Dryad package) and runs
