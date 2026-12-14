@@ -268,12 +268,15 @@ def empirical_ploidy(path: Path) -> dict[str, int]:
     return ploidy
 
 
-def empirical_texts(files: dict) -> dict[str, str]:
-    # file name -> content of data/empirical/<dataset>/
+def empirical_texts(files: dict, drop=()) -> dict[str, str]:
+    # file name -> content of data/empirical/<dataset>/; drop: 1-based gene tree lines left out
     ploidy = empirical_ploidy(files["ploidy"])
     taxa = set(ploidy)
+    trees = split_trees(files["gene_trees"])
+    if any(not 1 <= n <= len(trees) for n in drop):
+        raise ValueError(f"{files['gene_trees']}: drop_trees {list(drop)} outside 1..{len(trees)}")
     texts = {"gene_trees.nwk": "".join(plain_tree(t, taxa, files["gene_trees"]) + "\n"
-                                       for t in split_trees(files["gene_trees"])),
+                                       for n, t in enumerate(trees, 1) if n not in drop),
              "ploidy.tsv": "".join(f"{t}\t{k}\n" for t, k in sorted(ploidy.items()))}
     if "species_tree" in files:
         trees = split_trees(files["species_tree"])
@@ -296,8 +299,9 @@ def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
             raise FileNotFoundError(f"{d} not found (dataset {ds} in {sources_file})")
         files = {}
         prefix = (entry or {}).get("network_prefix", "")
+        drop = (entry or {}).get("drop_trees", [])
         for kind, rel in (entry or {}).items():
-            if kind == "network_prefix":
+            if kind in ("network_prefix", "drop_trees"):
                 continue
             if kind not in ("gene_trees", "ploidy", "species_tree"):
                 raise ValueError(f"{sources_file}: dataset {ds}: unknown key {kind}")
@@ -308,7 +312,7 @@ def plan_empirical(root: Path, sources_file: Path, plan: Plan) -> None:
             if kind not in files:
                 raise ValueError(f"{sources_file}: dataset {ds} has no {kind} entry")
         try:  # naming problems of every dataset are reported together
-            plan.emp[ds] = empirical_texts(files)
+            plan.emp[ds] = empirical_texts(files, drop)
         except ValueError as err:
             problems.append(str(err))
             continue

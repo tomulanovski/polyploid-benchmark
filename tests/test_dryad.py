@@ -153,6 +153,13 @@ def test_empirical_labels_restored(packed, tmp_path):
     assert pack.relabel("(pin,Brapinna);", {"Brapin", "Brapinna"}, "x", "Bra") == "(Brapin,Brapinna);"
     with pytest.raises(ValueError, match=r"not in the ploidy file: \['Zz'\]"):
         pack.relabel("((1_Pa,1_Zz),2_Pa);", {"Pa", "Qu"}, "x")
+    files = {"gene_trees": LEGACY / "papers" / "Emp_2020" / "gene_trees" / "grampa_trees.tre",
+             "ploidy": LEGACY / "papers" / "Emp_2020" / "multiset_copies.txt"}
+    n = len(emp.joinpath("gene_trees.nwk").read_text().splitlines())
+    kept = pack.empirical_texts(files, drop=[1])["gene_trees.nwk"].splitlines()
+    assert len(kept) == n - 1 and kept[0] == emp.joinpath("gene_trees.nwk").read_text().splitlines()[1]
+    with pytest.raises(ValueError, match="outside"):
+        pack.empirical_texts(files, drop=[n + 1])
     multiset = tmp_path / "multiset.txt"
     multiset.write_text("prz_WB\nprz_WB\nfoe1887\n")
     assert pack.empirical_ploidy(multiset) == {"przWB": 2, "foe1887": 1}

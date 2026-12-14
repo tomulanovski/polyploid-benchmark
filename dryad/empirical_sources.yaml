@@ -17,6 +17,7 @@ results:
 #   ploidy:       the multiset of the paper's copy numbers (one taxon per line, repeated per copy)
 #   species_tree: the species tree GRAMPA and GRAMPAIter used
 #   network_prefix: a genus the method networks leave out of every taxon name
+#   drop_trees: gene tree lines (from 1) left out, with the reason above the dataset
 datasets:
   Ren_2024: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multi_set_paper.txt,
              species_tree: gene_trees/grampa_species_tree.tre}
@@ -26,8 +27,9 @@ datasets:
               species_tree: gene_trees/grampa_species_tree.tre}
   Koenen_2020: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multi_set_paper.txt,
                 species_tree: gene_trees/grampa_species_tree.tre}
+  # tree 2 has a trifurcating root; GRANDMA filtered it (and tree 3, a polytomy) and ran on trees 1 and 4
   Marcussen_2012: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multi_set_paper.txt,
-                   species_tree: gene_trees/grampa_species_tree.tre}
+                   species_tree: gene_trees/grampa_species_tree.tre, drop_trees: [2]}
   Wu_2015: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multiset.txt,
             species_tree: gene_trees/grampa_species_tree.tre}
   Lawrence_2016: {gene_trees: gene_trees/grampa_trees.tre, ploidy: multi_set_paper.txt,
