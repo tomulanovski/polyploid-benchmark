@@ -7,7 +7,7 @@ output format, evaluation with the reticulation descendants and reticulation sis
 mu-distance, and the figures and tables of the paper. New methods are added as a folder with a YAML file and a
 shell script, and are scored the same way as the published ones.
 
-Paper: [citation to be added on publication]
+Paper: Ulanovski T., Shtein R., Tubiana J., Pupko T., Mayrose I. How Reliable Are Reconstructions of Complex Polyploid Histories? A Benchmark of Phylogenetic Inference Methods. bioRxiv, https://doi.org/10.64898/2026.11.26.769415
 
 ## Install
 
@@ -61,13 +61,12 @@ config, the method and the summary are adjusted.
 ## Reproduce the paper
 
 The Dryad package (to be published with the paper) holds the input data (`data/`, in the layout below) and the
-result of every method on every dataset (`results/<label>/`). The simulated data (`data/simulated/`) and the
-results on it (`results/<label>/simulated/`) are packed per configuration in `archives/*.tar.gz`. Extract them in
-the package folder, write a config with `data_root: dryad/data` and `results_root: dryad/results`, score the
-results and make the figures and tables:
+result of every method on every dataset (`results/<label>/`), packed in `.tar.gz` archives. Download them into a
+folder `dryad/`, extract them there, write a config with `data_root: dryad/data` and `results_root: dryad/results`,
+score the results and make the figures and tables:
 
 ```bash
-(cd dryad && for f in archives/*.tar.gz; do tar -xzf "$f"; done)
+(cd dryad && for f in *.tar.gz; do tar -xzf "$f"; done)
 polybench evaluate --config config.yaml --workers 16
 polybench paper --summary dryad/results/summary --networks dryad/data/model_networks --out paper \
     --only fig3_table3 fig5 fig6_fig7 table4 stats section33 table_s2
@@ -170,4 +169,4 @@ MIT, see [LICENSE](LICENSE).
 
 ## How to cite
 
-[citation to be added on publication]. See also [CITATION.cff](CITATION.cff).
+Ulanovski T., Shtein R., Tubiana J., Pupko T., Mayrose I. How Reliable Are Reconstructions of Complex Polyploid Histories? A Benchmark of Phylogenetic Inference Methods. bioRxiv, https://doi.org/10.64898/2026.11.26.769415. See also [CITATION.cff](CITATION.cff).

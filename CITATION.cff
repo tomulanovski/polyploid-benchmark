@@ -1,10 +1,26 @@
-# Co-authors to be added on publication.
 cff-version: 1.2.0
-message: "If you use this software, please cite it as below."
+message: "If you use this software, please cite the paper below."
 title: "polyploid-benchmark"
 authors:
   - family-names: "Ulanovski"
     given-names: "Tom"
 license: MIT
 version: 1.0.0
-# date-released: YYYY-MM-DD, to be set on release
+repository-code: "https://github.com/tomulanovski/polyploid-benchmark"
+preferred-citation:
+  type: article
+  title: "How Reliable Are Reconstructions of Complex Polyploid Histories? A Benchmark of Phylogenetic Inference Methods"
+  authors:
+    - family-names: "Ulanovski"
+      given-names: "Tom"
+    - family-names: "Shtein"
+      given-names: "Ronen"
+    - family-names: "Tubiana"
+      given-names: "Jérôme"
+    - family-names: "Pupko"
+      given-names: "Tal"
+    - family-names: "Mayrose"
+      given-names: "Itay"
+  journal: "bioRxiv"
+  year: 2026
+  doi: "10.64898/2026.11.26.769415"
